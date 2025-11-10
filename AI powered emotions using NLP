@@ -1,0 +1,110 @@
+python:
+from flask import Flask, request, jsonify
+from nlp import analyze_text
+
+app = Flask(_name_)
+
+@app.route("/analyze", methods=["POST"])
+def analyze():
+    data = request.get_json()
+    text = data.get("text", "")
+    if not text:
+        return jsonify({"error": "No text provided"}), 400
+    result = analyze_text(text)
+    return jsonify(result), 200
+
+if _name_ == "_main_":
+    app.run(host="0.0.0.0", port=8080)
+backened/nlp.py:
+rom google.cloud import language_v1
+
+def analyze_text(text):
+    client = language_v1.LanguageServiceClient()
+    document = language_v1.Document(content=text, type_=language_v1.Document.Type.PLAIN_TEXT)
+    sentiment = client.analyze_sentiment(request={'document': document}).document_sentiment
+    emotions = classify_emotion(sentiment.score)
+    return {
+        "score": sentiment.score,
+        "magnitude": sentiment.magnitude,
+        "emotion": emotions
+    }
+
+def classify_emotion(score):
+    if score > 0.4:
+        return "Joy"
+    elif score > 0.1:
+        return "Hope"
+    elif score < -0.4:
+        return "Anger"
+    elif score < -0.1:
+        return "Sadness"
+    else:
+        return "Neutral"
+---------------------------------------------------------------------
+backened requirements.txt:
+Flask
+google-cloud-language
+gunicorn
+------------------------------
+Dockerfile:
+FROM python:3.11-slim
+WORKDIR /app
+COPY backend/ /app
+RUN pip install -r requirements.txt
+ENV PORT 8080
+CMD ["gunicorn", "--bind", "0.0.0.0:8080", "app:app"]
+--------------------------------------------------------------
+frontend:
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MindLens - Emotion Analyzer</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <h1>MindLens</h1>
+  <p>See the emotions behind every word</p>
+
+  <textarea id="text-input" placeholder="Type or paste text here..."></textarea>
+  <button id="analyze-btn">Analyze Emotion</button>
+
+  <div id="result"></div>
+
+  <script src="script.js"></script>
+</body>
+</html>
+---------------------------------------------------
+frontend style:
+body {
+  font-family: 'Segoe UI', sans-serif;
+  background: #eef2ff;
+  text-align: center;
+  padding: 2rem;
+}
+textarea {
+  width: 80%;
+  height: 100px;
+  margin-top: 1rem;
+  font-size: 1rem;
+  border-radius: 8px;
+  padding: 0.5rem;
+}
+button {
+  background: #4f46e5;
+  color: white;
+  border: none;
+  padding: 0.6rem 1.2rem;
+  margin-top: 1rem;
+  border-radius: 8px;
+  cursor: pointer;
+}
+button:hover {
+  background: #4338ca;
+}
+#result {
+  margin-top: 1.5rem;
+  font-size: 1.2rem;
+}
+-----------------------------------------------------------
